@@ -96,6 +96,8 @@ aweshare hub serve       # 监听 :8787（前面套 Caddy/nginx 做 TLS）
 
 hub 自己也能挂模型，不需要 producer 机器：用 `aweshare hub produce init` 生成脚手架，在 `~/.aweshare-hub/config.produce.toml` 里加 `[[backends]]`/`[[offerings]]` 段（格式与 producer 配置相同，别名命名空间 `hub/…`），上游 key 放 `~/.aweshare-hub/secrets.json`，然后照常 `aweshare hub serve`——目录自动挂载，消费者照常调 `hub/<name>`
 
+**后备线路**（hub 本地 offering）：一个对外的模型名可以同时挂在同一线协议的两条上游线前面。声明第二个 backend，并在 offering 上写 `fallbackBackend = "<backend id>"`：主线路返回配额类错误（`402`/`429`）或在响应头之前就断掉（超时、不可达）时，同一次请求会静默改拨后备线——失败的尝试不会到达消费者，响应一旦开始就绝不重放。`routing = "fallback"`（默认）永远先试主线路，主线路恢复后自动回去；`routing = "rotate"` 按请求轮流选起始线路。`fallbackDailyTokens` 给后备线单独的北京时间日 token 预算（`0` = 不限）——预算用完后请求只走主线路，主线路配额耗尽时消费者会看到上游原样的 `402`，而不是悄悄转到一条已经没额度的付费线。usage 记录新增 `served_by` 字段标明实际服务的线路；`--ping` 探测从不切换线路（诊断要对主线路说真话）。主线路降级、由后备线承接期间，目录里该行显示 `unstable`（有警示但仍在服务），不会显示 `degraded` 或 `offline`。
+
 **docker**：
 
 ```bash

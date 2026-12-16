@@ -3,6 +3,12 @@
 All notable changes to aweshare are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [semver](https://semver.org/).
 
+## [0.8.5] - 2026-12-16
+
+### Added
+
+- **Fallback routing on hub-local offerings** — one consumer-facing model name can now sit in front of two upstream lines on the same wire. In `config.produce.toml`, an `[[offerings]]` block may declare `fallbackBackend = "<backend id>"` (must exist and speak the same protocol as the primary), plus optional `routing` (`"fallback"` default — primary first; `"rotate"` alternates the first choice per request) and `fallbackDailyTokens` (the fallback line's own Beijing-day token budget, `0` = unlimited; spent → requests route primary-only and an exhausted primary answers its upstream `402` verbatim). When the primary refuses with a quota fault (`402`/`429`) or dies before a response head (timeout, unreachable), the same request silently dials the fallback — the failed attempt's head and body are never relayed, and once a head has been forwarded there is no replay. Admission stays open while the primary is degraded but the fallback is healthy — the catalog row then reads `unstable`, not `degraded` — and the next request that finds the primary healthy goes back to it automatically (probes keep recovering it). Every usage row now records `served_by` (schema v22) naming the backend that actually served, which is what the fallback budget is summed from; usage rows for primary-served requests keep it `NULL`. `--ping` probes never fail over: a diagnostic tells the truth about the primary.
+
 ## [0.8.4] - 2026-11-23
 
 ### Fixed

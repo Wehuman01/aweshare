@@ -96,6 +96,8 @@ aweshare hub serve       # listens on :8787 (put Caddy/nginx TLS in front)
 
 The hub can also host models itself — no producer machine needed. Scaffold with `aweshare hub produce init`, add `[[backends]]`/`[[offerings]]` sections to `~/.aweshare-hub/config.produce.toml` (same format as a producer's config, alias namespace `hub/…`), put the upstream keys in `~/.aweshare-hub/secrets.json`, and run the same `aweshare hub serve` — the catalog mounts automatically and consumers dial `hub/<name>` like any offering.
 
+**Fallback routing** (hub-local offerings): one callable model can sit in front of two upstream lines on the same wire. Declare a second backend and point the offering at it with `fallbackBackend = "<backend id>"`; when the primary refuses with a quota fault (`402`/`429`) or dies before a response head, the same request silently dials the fallback — the failed attempt never reaches the consumer, and once a response has started there is no replay. `routing = "fallback"` (default) always tries the primary first and returns to it as soon as it answers healthy again; `routing = "rotate"` alternates the first choice per request. `fallbackDailyTokens` gives the fallback line its own Beijing-day token budget (`0` = unlimited) — once spent, requests route primary-only, so an exhausted primary answers its upstream `402` verbatim instead of silently shifting to a paid line that's out of budget. Usage rows record `served_by` naming the backend that actually served, and `--ping` probes never fail over (diagnostics tell the truth about the primary). While the primary is degraded and the fallback carries the alias, the catalog row reads `unstable` — flagged, still serving — never `degraded` or `offline`.
+
 **docker**:
 
 ```bash
